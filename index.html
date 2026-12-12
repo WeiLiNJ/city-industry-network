@@ -1,0 +1,155 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中国城市主导产业与产业关联网络</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  /* 开发期用：把脚本错误暴露到 <title>，便于自动化检查 */
+  window.__ERR = [];
+  window.addEventListener("error", function (e) {
+    window.__ERR.push(String(e.message));
+    document.title = "ERR " + e.message;
+  });
+</script>
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand">
+    <h1>中国城市主导产业 · 产业关联网络</h1>
+    <p class="sub">地级市尺度 · 四位码制造业 · 1998—2012</p>
+  </div>
+
+  <div class="yearbox">
+    <div class="yearrow">
+      <span class="ylabel">年份</span>
+      <input id="year" type="range" min="1998" max="2012" step="1" value="2012">
+      <span id="yearVal" class="yearval">2012</span>
+      <button id="playBtn" class="ghost" title="逐年播放">▶ 播放</button>
+    </div>
+    <div class="ticks" id="yearTicks"></div>
+  </div>
+
+  <button id="helpBtn" class="ghost">方法与口径</button>
+</header>
+
+<main id="main">
+  <!-- ------------------------------------------------ map -->
+  <section id="mapPane">
+    <div class="paneHead">
+      <h2>中国地图 <span class="hint">点击城市查看其产业关联网络</span></h2>
+      <div class="mapTools">
+        <input id="citySearch" list="cityList" type="search" placeholder="搜索城市…" autocomplete="off">
+        <datalist id="cityList"></datalist>
+        <label class="chk" title="用城市经济复杂度 f_zc 代替主导产业数为地图上色">
+          <input id="cxMap" type="checkbox"> 经济复杂度
+        </label>
+        <button id="zoomIn" class="ghost sq" title="放大">+</button>
+        <button id="zoomOut" class="ghost sq" title="缩小">−</button>
+        <button id="zoomReset" class="ghost sq" title="复位">⤾</button>
+      </div>
+    </div>
+
+    <div id="mapWrap">
+      <svg id="map" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="mapTip" class="tip"></div>
+    </div>
+
+    <div id="mapLegend" class="legend"></div>
+    <div class="mapNote" id="mapNote"></div>
+  </section>
+
+  <!-- -------------------------------------------- network -->
+  <section id="netPane">
+    <div class="paneHead">
+      <h2 id="netTitle">产业关联网络</h2>
+      <div class="netTools">
+        <label class="chk" title="关联度 φ 的显示门槛；未勾选“连线随年份”时 φ 取自 2000 年的关联度矩阵">
+          <span>φ ≥</span>
+          <input id="phi" type="range" min="5" max="60" step="1" value="30">
+          <b id="phiVal">0.30</b>
+        </label>
+        <label class="chk" title="默认连线固定为 2000 年的关联度矩阵；勾选后改用所选年份的矩阵">
+          <input id="yearPhi" type="checkbox"> 连线随年份
+        </label>
+        <label class="chk" title="点面积与所选年份的产业技术复杂度 f_zp 成正比">
+          <input id="cxProd" type="checkbox"> 技术复杂度
+        </label>
+        <label class="chk"><input id="newOnly" type="checkbox"> 高亮新进入产业</label>
+        <label class="chk"><input id="labels" type="checkbox"> 全部标签</label>
+      </div>
+    </div>
+
+    <div id="netWrap">
+      <canvas id="net"></canvas>
+      <div id="netEmpty" class="empty">
+        <div class="emptyInner">
+          <p class="big">请在地图上点击一个城市</p>
+          <p>网络中的每个点是四位码产业，连线代表产业关联度 φ，<br>两点越近、连线越粗，说明两类产业越倾向于共同出现。</p>
+          <div id="emptyList" class="rank"></div>
+        </div>
+      </div>
+
+      <div id="card" class="card hidden"></div>
+      <div id="netTip" class="tip"></div>
+
+      <div id="netLegend" class="legend small">
+        <span><i class="dot dom"></i>RCA ≥ 1 主导产业</span>
+        <span><i class="dot"></i>RCA &lt; 1</span>
+        <span><i class="dot new"></i>新进入（t→t+4）</span>
+        <span class="sep"></span>
+        <span id="netStats"></span>
+      </div>
+      <div id="warn" class="warn hidden"></div>
+    </div>
+  </section>
+</main>
+
+<div id="help" class="modal hidden">
+  <div class="modalBox">
+    <button id="helpClose" class="ghost close">×</button>
+    <h2>方法与口径</h2>
+
+    <h3>1. 比较优势系数（RCA）</h3>
+    <p class="eq">RCA<sub>ict</sub> = ( output<sub>ict</sub> / output<sub>ct</sub> ) ÷ ( output<sub>it</sub> / output<sub>t</sub> )</p>
+    <p>RCA<sub>ict</sub> ≥ 1 的产业记为该城市的主导产业（在位产业）。数据文件中已给出各城市各四位码产业的 RCA。</p>
+
+    <h3>2. 产业关联度（共现方法）</h3>
+    <p class="eq">x<sub>ict</sub> = 1 若 RCA<sub>ict</sub> ≥ 1，否则 = 0</p>
+    <p class="eq">φ<sub>ijt</sub> = min { P(x<sub>it</sub>=1 | x<sub>jt</sub>=1), P(x<sub>jt</sub>=1 | x<sub>it</sub>=1) }</p>
+    <p>即以全部城市为样本，两个产业“同时具有比较优势”的条件概率的较小者。每年得到一张 416×416 的关联度矩阵。</p>
+
+    <h3>3. 新进入产业</h3>
+    <p>若 t 年 RCA &lt; 1 而 t+4 年 RCA ≥ 1，则该产业相对该城市为 t→t+4 的新进入产业（T = 4）。因数据止于 2012 年，该标识仅对 1998—2008 年有效。</p>
+
+    <h3>4. 城市经济复杂度与产业技术复杂度</h3>
+    <p>两组复杂度来自 <code>A_science_city_complexity.xlsx</code> 与 <code>A_science_product_complexity.xlsx</code>，均为 1998—2012 年逐年取值，城市与产业代码与本页数据完全对齐（336 城、416 个四位码）。f<sub>zc</sub> 为城市经济复杂度，量纲较小，页面按 ×1000 显示；f<sub>zp</sub> 为产业技术复杂度。</p>
+    <ul>
+      <li>勾选地图上的<b>“经济复杂度”</b>，地图改按 f<sub>zc</sub>（×1000）五分位着色（青绿一档），滑动年份即可看其变化。</li>
+      <li>勾选网络上的<b>“技术复杂度”</b>，节点大小改由 f<sub>zp</sub> 决定。<b>点面积</b>与 f<sub>zp</sub> 成正比（半径按 √f<sub>zp</sub> 缩放），并按当年 98 分位封顶；若直接用半径线性映射，94.5% 的点会挤在下限附近而无法分辨。</li>
+    </ul>
+
+    <h3>5. 本页的几处取值</h3>
+    <ul>
+      <li><b>网络结构</b>默认取 <b>2000 年</b>的关联度矩阵：年份滑块只改变节点的分类与地图着色，连线与布局不变；勾选“连线随年份”后，连线改用所选年份的矩阵并重新布局。</li>
+      <li><b>φ 显示门槛</b>：需求中写的是 0.05，但在本数据上 φ ≥ 0.05 会保留约八成产业对（2000 年 68 471 / 86 320，79.3%），网络退化为全连通图，无法阅读。默认门槛 0.30（2000 年 1 760 条边，平均度 8.5），滑块可调至 0.05 复核原始口径。</li>
+      <li><b>布局</b>：以 d = 0.012/φ 为目标距离做多维标度（SMACOF）嵌入，用于近似表达“关联越强、距离越近”的视觉效果；距离本身不是精确的数值刻度。</li>
+    </ul>
+
+    <h3>6. 数据与代码边界</h3>
+    <ul>
+      <li>RCA 数据来自 <code>rca_1998.xlsx … rca_2012.xlsx</code>：336 个地级及以上城市 × 416 个四位码产业 × 15 年。</li>
+      <li>复杂度数据来自 <code>A_science_city_complexity.xlsx</code>（f<sub>zc1998</sub> … f<sub>zc2012</sub>）与 <code>A_science_product_complexity.xlsx</code>（ind1310 … / f<sub>zp1998</sub> … f<sub>zp2012</sub>）。</li>
+      <li>地图为现行（2024）地级行政区划边界，来自 DataV.GeoAtlas。巢湖市（3414）、莱芜市（3712）已分别于 2011 年、2019 年撤销，地图上无独立边界，只能从搜索框进入。</li>
+      <li>产业名称取自公开的《国民经济行业分类》四位码表；1359、1390、1414、2230、3535、3635、3678、3740、3783、4143、4160、4183 共 12 个代码在该表中没有对应四位码，应为跨版本调和时生成的聚合码，页面以“所属大类（代码）”显示。</li>
+    </ul>
+  </div>
+</div>
+
+<script src="data/geo.js"></script>
+<script src="data/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
